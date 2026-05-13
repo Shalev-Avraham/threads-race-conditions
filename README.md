@@ -24,5 +24,12 @@ Task 3: Anonymous Class vs. Lambda Expressions
     the issue was fixed by adding the synchronized keyword to the baz() method.
     In Java, every object has a monitor lok). By marking the method as synchronized, we ensure that only one thread can hold     the lock of the object f at any given time. Any other thread attempting to call baz() is placed in a "Blocked" state         until the current thread releases the lock. This makes the increment operation thread-safe and ensures no updates are        lost.
 
-  Task 6: 
-  
+  Task 6: Performance Analysis (Unsynchronized)
+    check the time for 100,000,000 increments without locks.
+    the execution was very fast but the result was incorrect.
+    the performance is high because of no overhead for locking or thread management. the lack of sync leads to inconsistent      data because of the way it use memory access.
+
+  Task 7: Performance Analysis (Synchronized)
+    check the time for 100,000,000 increments with sync.
+    the execution was slower but the result was correct.
+    the performance "penalty" is caused by Lock Overhead. The JVM must manage the thread to ensure visibility and atomicity.     it demonstrates that while locks are safer, they come with a computational cost.
