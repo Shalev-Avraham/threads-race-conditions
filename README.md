@@ -1,36 +1,39 @@
-# Targilon5
-https://github.com/Shalev-Avraham/Targilon5.git
+# Threads, Race Conditions and Locks (Java and C++)
 
-Explenation for TASKS:
+Experiments that reproduce a **race condition**, fix it with a lock, and measure what the lock costs.
 
-Task 3: Anonymous Class vs. Lambda Expressions
-  the threads printed the messages in the console.
-  there are multiple ways to define the execution logic of a thread.
+| File                                                                                                                   | What it does                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [`cpp/mutex_threads.cpp`](cpp/mutex_threads.cpp)                                                                       | 20 `std::thread`s, with a `std::mutex` guarding the shared output (the critical section) |
+| [`java/Main.java`](java/Main.java)                                                                                     | Defining a thread with an anonymous `Runnable` versus a lambda                           |
+| [`java/CounterTask.java`](java/CounterTask.java)                                                                       | 100 threads × 100,000 unsynchronized `bar++`, showing lost updates                       |
+| [`java/SynchronizedTask.java`](java/SynchronizedTask.java)                                                             | The same workload with a `synchronized` method, giving exactly 10,000,000                |
+| [`java/PerformanceUnsync.java`](java/PerformanceUnsync.java), [`java/PerformanceSync.java`](java/PerformanceSync.java) | Timing 100,000,000 increments with and without a lock                                    |
 
-  Anonymous Class: implementation of the Runnable interface.
+## Run it
 
-  Lambda Expression: using the () -> { ... } syntax. 
-  Both methods achieve the same result: defining the run() method that the thread will execute when start() is called.
+```bash
+g++ -std=c++17 -pthread cpp/mutex_threads.cpp -o mutex_threads && ./mutex_threads
 
-  Task 4: The Race Condition Problem
-    the final value of bar was less than the expected total instead of 10,000,000, the result was 8472192.
-    this happen because of the Race Condition. The operation bar++ is not atomic. It consists of three distinct CPU steps:
-    Read: Fetch the current value of bar from memory.
-    Modify: Increment the value by 1.
-    Write: Store the new value back into memory.
-    When multiple threads execute this simultaneously, Thread A and Thread B might both read the value 10 at the same time.       Both   increment it to 11 and write it back. As a result, two increments happened, but the value only increased by one.        This leads to the wrong number because of lost updates.
+cd java
+javac CounterTask.java && java CounterTask          # each file declares its own helper class Foo,
+javac SynchronizedTask.java && java SynchronizedTask  # so compile and run them one at a time
+```
 
-  Task 5: Fixing with Synchronization
-    the final value of bar was exactly 10,000,000.
-    the issue was fixed by adding the synchronized keyword to the baz() method.
-    In Java, every object has a monitor lok). By marking the method as synchronized, we ensure that only one thread can hold     the lock of the object f at any given time. Any other thread attempting to call baz() is placed in a "Blocked" state         until the current thread releases the lock. This makes the increment operation thread-safe and ensures no updates are        lost.
+## Findings
 
-  Task 6: Performance Analysis (Unsynchronized)
-    check the time for 100,000,000 increments without locks.
-    the execution was very fast but the result was incorrect.
-    the performance is high because of no overhead for locking or thread management. the lack of sync leads to inconsistent      data because of the way it use memory access.
+**Anonymous class vs. lambda.** Both define the `run()` method the thread executes after `start()`. The lambda `() -> { ... }` is shorter syntax for the same `Runnable`.
 
-  Task 7: Performance Analysis (Synchronized)
-    check the time for 100,000,000 increments with sync.
-    the execution was slower but the result was correct.
-    the performance "penalty" is caused by Lock Overhead. The JVM must manage the thread to ensure visibility and atomicity.     it demonstrates that while locks are safer, they come with a computational cost.
+**The race condition.** The expected total was 10,000,000, but one run ended at **8,472,192**. `bar++` is not atomic. It is three CPU steps:
+
+1. **Read** the current value from memory.
+2. **Modify**: add 1.
+3. **Write** the new value back.
+
+If threads A and B both read 10, both write 11: two increments happened, but the value rose by one. Those are lost updates.
+
+**The fix.** With `synchronized` on `baz()` the result is exactly 10,000,000. Every Java object has a monitor lock, and only one thread can hold the lock of `f` at a time. The others are _blocked_ until it is released, so the read-modify-write sequence runs as one unit.
+
+**The cost.** Without a lock the run is fast but wrong. With a lock it is correct but slower, because of lock overhead: the JVM has to guarantee atomicity and visibility on every increment. Correctness has a price, which is why critical sections should stay as small as possible.
+
+Screenshots of the runs are in [`proof/`](proof).
